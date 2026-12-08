@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools==82.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "twl-gateway"
+version = "0.1.0"
+description = "Stateless transactional webhook gateway, immutable double-entry DECIMAL(18,4) ledger, out-of-order FSM, outbox/DLQ, and D+1 multi-timezone reconciliation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "pydantic==2.14.4",
+    "PyYAML==6.0.4",
+    "tzdata==2026.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "hypothesis==6.170.34",
+    "mypy==2.4.1",
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "ruff==0.17.6",
+    "types-PyYAML==6.0.12.20261122",
+]
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_return_any = true
+explicit_package_bases = true
+mypy_path = "src"
