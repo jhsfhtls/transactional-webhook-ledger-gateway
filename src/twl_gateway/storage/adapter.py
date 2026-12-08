@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
@@ -55,19 +56,19 @@ class SqliteWalAdapter:
         conn: sqlite3.Connection | None = getattr(self._local, "conn", None)
         if conn is not None:
             return conn
-        conn = sqlite3.connect(
-            str(self._db_path), timeout=5.0, isolation_level=None, check_same_thread=False
-        )
-        conn.row_factory = sqlite3.Row
-        for pragma in (
-            "PRAGMA journal_mode=WAL",
-            "PRAGMA synchronous=FULL",
-            "PRAGMA foreign_keys=ON",
-            "PRAGMA busy_timeout=5000",
-        ):
-            conn.execute(pragma)
-        self._local.conn = conn
         with self._lock:
+            conn = sqlite3.connect(
+                str(self._db_path), timeout=15.0, isolation_level=None, check_same_thread=False
+            )
+            conn.row_factory = sqlite3.Row
+            for pragma in (
+                "PRAGMA journal_mode=WAL",
+                "PRAGMA synchronous=FULL",
+                "PRAGMA foreign_keys=ON",
+                "PRAGMA busy_timeout=15000",
+            ):
+                conn.execute(pragma)
+            self._local.conn = conn
             self._connections.append(conn)
         return conn
 
@@ -81,7 +82,16 @@ class SqliteWalAdapter:
     def write_transaction(self) -> Iterator[sqlite3.Connection]:
         """Execute statements inside an exclusive BEGIN IMMEDIATE transaction."""
         conn = self._get_connection()
-        conn.execute("BEGIN IMMEDIATE")
+        for attempt in range(12):
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                break
+            except sqlite3.OperationalError as exc:
+                msg = str(exc).lower()
+                if ("locked" in msg or "busy" in msg) and attempt < 11:
+                    time.sleep(0.005 * (attempt + 1))
+                    continue
+                raise
         try:
             yield conn
         except Exception:
