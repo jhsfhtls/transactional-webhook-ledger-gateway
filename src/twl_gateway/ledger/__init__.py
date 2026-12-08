@@ -23,10 +23,12 @@ from twl_gateway.ledger.money import (
     FloatNotAllowedError,
     InvalidMoneyError,
 )
+from twl_gateway.ledger.outbox import DispatchSummary, OutboxMessage, TransactionalOutbox
 
 __all__ = [
-    "ChainVerificationResult", "DECIMAL_SCALE", "DecimalAmount", "Direction", "DoubleEntryLedger",
-    "FloatNotAllowedError", "GENESIS_HASH", "HashChainCorruptionError", "InvalidMoneyError",
-    "JournalTransaction", "LedgerError", "LedgerLine", "MAX_DECIMAL_VALUE", "SUBUNIT_FACTOR",
-    "TransactionNotFoundError", "UnbalancedJournalEntryError", "UnknownAccountError",
+    "ChainVerificationResult", "DECIMAL_SCALE", "DecimalAmount", "Direction", "DispatchSummary",
+    "DoubleEntryLedger", "FloatNotAllowedError", "GENESIS_HASH", "HashChainCorruptionError",
+    "InvalidMoneyError", "JournalTransaction", "LedgerError", "LedgerLine", "MAX_DECIMAL_VALUE",
+    "OutboxMessage", "SUBUNIT_FACTOR", "TransactionNotFoundError", "TransactionalOutbox",
+    "UnbalancedJournalEntryError", "UnknownAccountError",
 ]
