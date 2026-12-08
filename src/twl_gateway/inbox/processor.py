@@ -261,9 +261,18 @@ class InboxProcessor:
                     )
                     tx_id: str | None = None
                     if lines:
+                        raw_occ = payload.get("occurred_at_utc")
+                        occ_dt = now_dt
+                        if isinstance(raw_occ, str):
+                            parsed_occ = datetime.fromisoformat(raw_occ)
+                            occ_dt = (
+                                parsed_occ.replace(tzinfo=UTC)
+                                if parsed_occ.tzinfo is None
+                                else parsed_occ.astimezone(UTC)
+                            )
                         tx = self._ledger.post_transaction_in_conn(
                             conn, idempotency_key=f"{provider}:{provider_event_id}",
-                            event_id=provider_event_id, lines=lines, occurred_at_utc=now_dt,
+                            event_id=provider_event_id, lines=lines, occurred_at_utc=occ_dt,
                         )
                         tx_id = tx.tx_id
                     outbox_id = self._outbox.enqueue_in_conn(
