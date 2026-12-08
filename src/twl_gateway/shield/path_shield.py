@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from twl_gateway.security.errors import LiveSecretDetectedError
-
 
 class ClientPathViolationError(ValueError):
     """Raised when a target path violates C.O.R.E. repository isolation."""
@@ -69,6 +67,8 @@ class SecretGuard:
     @classmethod
     def assert_synthetic_secret(cls, secret: str) -> None:
         """Raise LiveSecretDetectedError if secret is empty or matches a live key pattern."""
+        from twl_gateway.security.errors import LiveSecretDetectedError
+
         if not secret or not secret.strip():
             raise LiveSecretDetectedError("Webhook secret must not be empty")
         for pattern in cls.LIVE_PATTERNS:
