@@ -19,10 +19,13 @@ _INBOX_DDL: tuple[str, ...] = (
         event_type TEXT NOT NULL, payload_sha256 TEXT NOT NULL,
         raw_body BLOB NOT NULL, headers_json TEXT NOT NULL,
         status TEXT NOT NULL DEFAULT 'PENDING', attempt_count INTEGER NOT NULL DEFAULT 0,
+        next_retry_at_utc TEXT, last_error TEXT,
         received_at_utc TEXT NOT NULL, updated_at_utc TEXT NOT NULL,
         UNIQUE(provider, provider_event_id))""",
     "CREATE INDEX IF NOT EXISTS idx_webhook_inbox_status "
     "ON webhook_inbox (status, received_at_utc)",
+    "CREATE INDEX IF NOT EXISTS idx_webhook_inbox_retry "
+    "ON webhook_inbox (status, next_retry_at_utc)",
     """CREATE TABLE IF NOT EXISTS inbox_audit_log (
         id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL,
         provider_event_id TEXT NOT NULL, event_kind TEXT NOT NULL,

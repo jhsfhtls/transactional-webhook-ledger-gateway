@@ -204,6 +204,63 @@ class DoubleEntryLedger:
             )
         return next(iter(currencies))
 
+    def post_transaction_in_conn(
+        self,
+        conn: sqlite3.Connection,
+        *,
+        idempotency_key: str,
+        event_id: str,
+        lines: Sequence[LedgerLine],
+        occurred_at_utc: datetime | None = None,
+        reverses_tx_id: str | None = None,
+    ) -> JournalTransaction:
+        """Post balanced transaction inside caller's active BEGIN IMMEDIATE connection."""
+        if not idempotency_key or not event_id:
+            raise ValueError("idempotency_key and event_id must be non-empty")
+        currency = self._validate_lines(lines)
+        sorted_lines = _sorted_lines(lines)
+        now_dt = self._clock()
+        occurred_iso = _iso_utc(occurred_at_utc or now_dt)
+        created_iso = _iso_utc(now_dt)
+
+        existing = conn.execute(
+            "SELECT * FROM ledger_transactions WHERE idempotency_key = ?",
+            (idempotency_key,),
+        ).fetchone()
+        if existing is not None:
+            return _hydrate_transaction(conn, existing)
+
+        prev_row = conn.execute(
+            "SELECT tx_hash FROM ledger_transactions ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        prev_tx_hash = str(prev_row["tx_hash"]) if prev_row is not None else GENESIS_HASH
+        tx_id = f"tx_{uuid.uuid4().hex[:16]}"
+        tx_hash = _compute_tx_hash(
+            tx_id=tx_id, idempotency_key=idempotency_key, event_id=event_id,
+            currency=currency, reverses_tx_id=reverses_tx_id,
+            occurred_at_utc=occurred_iso, lines=sorted_lines, prev_tx_hash=prev_tx_hash,
+        )
+        conn.execute(
+            "INSERT INTO ledger_transactions (tx_id, idempotency_key, event_id, currency, "
+            "reverses_tx_id, prev_tx_hash, tx_hash, occurred_at_utc, created_at_utc) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (tx_id, idempotency_key, event_id, currency, reverses_tx_id,
+             prev_tx_hash, tx_hash, occurred_iso, created_iso),
+        )
+        conn.executemany(
+            "INSERT INTO ledger_entries (tx_id, account_code, direction, "
+            "amount_decimal, amount_subunits, currency) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (tx_id, ln.account_code, ln.direction, ln.amount.format_decimal(),
+                 ln.amount.subunits, currency)
+                for ln in sorted_lines
+            ],
+        )
+        return JournalTransaction(
+            tx_id, idempotency_key, event_id, currency, sorted_lines,
+            reverses_tx_id, prev_tx_hash, tx_hash, occurred_iso, created_iso,
+        )
+
     def post_transaction(
         self,
         *,
@@ -214,51 +271,14 @@ class DoubleEntryLedger:
         reverses_tx_id: str | None = None,
     ) -> JournalTransaction:
         """Validate double-entry balance and append an immutable transaction atomically."""
-        if not idempotency_key or not event_id:
-            raise ValueError("idempotency_key and event_id must be non-empty")
-        currency = self._validate_lines(lines)
-        sorted_lines = _sorted_lines(lines)
-        now_dt = self._clock()
-        occurred_iso = _iso_utc(occurred_at_utc or now_dt)
-        created_iso = _iso_utc(now_dt)
-
         with self._adapter.write_transaction() as conn:
-            existing = conn.execute(
-                "SELECT * FROM ledger_transactions WHERE idempotency_key = ?",
-                (idempotency_key,),
-            ).fetchone()
-            if existing is not None:
-                return _hydrate_transaction(conn, existing)
-
-            prev_row = conn.execute(
-                "SELECT tx_hash FROM ledger_transactions ORDER BY seq DESC LIMIT 1"
-            ).fetchone()
-            prev_tx_hash = str(prev_row["tx_hash"]) if prev_row is not None else GENESIS_HASH
-            tx_id = f"tx_{uuid.uuid4().hex[:16]}"
-            tx_hash = _compute_tx_hash(
-                tx_id=tx_id, idempotency_key=idempotency_key, event_id=event_id,
-                currency=currency, reverses_tx_id=reverses_tx_id,
-                occurred_at_utc=occurred_iso, lines=sorted_lines, prev_tx_hash=prev_tx_hash,
-            )
-            conn.execute(
-                "INSERT INTO ledger_transactions (tx_id, idempotency_key, event_id, currency, "
-                "reverses_tx_id, prev_tx_hash, tx_hash, occurred_at_utc, created_at_utc) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (tx_id, idempotency_key, event_id, currency, reverses_tx_id,
-                 prev_tx_hash, tx_hash, occurred_iso, created_iso),
-            )
-            conn.executemany(
-                "INSERT INTO ledger_entries (tx_id, account_code, direction, "
-                "amount_decimal, amount_subunits, currency) VALUES (?, ?, ?, ?, ?, ?)",
-                [
-                    (tx_id, ln.account_code, ln.direction, ln.amount.format_decimal(),
-                     ln.amount.subunits, currency)
-                    for ln in sorted_lines
-                ],
-            )
-            return JournalTransaction(
-                tx_id, idempotency_key, event_id, currency, sorted_lines,
-                reverses_tx_id, prev_tx_hash, tx_hash, occurred_iso, created_iso,
+            return self.post_transaction_in_conn(
+                conn,
+                idempotency_key=idempotency_key,
+                event_id=event_id,
+                lines=lines,
+                occurred_at_utc=occurred_at_utc,
+                reverses_tx_id=reverses_tx_id,
             )
 
     def post_reversal(

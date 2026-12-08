@@ -14,3 +14,11 @@ class PayloadTamperingConflictError(InboxError):
 
 class LeaseAcquisitionError(InboxError):
     """Raised when an aggregate lease cannot be acquired or is invalid."""
+
+
+class OptimisticLockConflictError(InboxError):
+    """Raised when optimistic payment version check fails on concurrent update."""
+
+
+class InvalidStateTransitionError(InboxError):
+    """Raised when an event violates the payment state machine."""
