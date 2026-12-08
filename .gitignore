@@ -1,0 +1,30 @@
+# Python / Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Tooling Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local Runtime Databases & Secrets
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+.env
+.env.*
+
+# --- AI SATELLITE SHIELD ---
+CLAUDE.md
+.windsurfrules
+.cursor/
+.github/copilot-instructions.md
