@@ -1,0 +1,66 @@
+version: "1.0"
+scale: 4
+precision: "DECIMAL(18,4)"
+rounding: "ROUND_HALF_EVEN"
+
+accounts:
+  - code: "ASSET:CASH_CLEARING"
+    name: "Cash Clearing Account"
+    normal_balance: "DEBIT"
+    category: "ASSET"
+  - code: "ASSET:GATEWAY_RECEIVABLE"
+    name: "Gateway Receivable"
+    normal_balance: "DEBIT"
+    category: "ASSET"
+  - code: "EXPENSE:GATEWAY_FEE"
+    name: "Gateway Processing Fee"
+    normal_balance: "DEBIT"
+    category: "EXPENSE"
+  - code: "REVENUE:GROSS_SALES"
+    name: "Gross Sales Revenue"
+    normal_balance: "CREDIT"
+    category: "REVENUE"
+  - code: "CONTRA_REVENUE:REFUNDS"
+    name: "Sales Refunds Contra-Revenue"
+    normal_balance: "DEBIT"
+    category: "CONTRA_REVENUE"
+  - code: "EXPENSE:CHARGEBACK_LOSS"
+    name: "Chargeback & Dispute Loss"
+    normal_balance: "DEBIT"
+    category: "EXPENSE"
+  - code: "LIABILITY:MERCHANT_SPLIT_PAYABLE"
+    name: "Merchant Split Payable"
+    normal_balance: "CREDIT"
+    category: "LIABILITY"
+
+posting_rules:
+  payment.captured:
+    debits:
+      - account: "ASSET:GATEWAY_RECEIVABLE"
+        component: "net_amount"
+      - account: "EXPENSE:GATEWAY_FEE"
+        component: "fee_amount"
+    credits:
+      - account: "REVENUE:GROSS_SALES"
+        component: "gross_amount"
+  payment.settled:
+    debits:
+      - account: "ASSET:CASH_CLEARING"
+        component: "net_amount"
+    credits:
+      - account: "ASSET:GATEWAY_RECEIVABLE"
+        component: "net_amount"
+  refund.succeeded:
+    debits:
+      - account: "CONTRA_REVENUE:REFUNDS"
+        component: "refund_amount"
+    credits:
+      - account: "ASSET:GATEWAY_RECEIVABLE"
+        component: "refund_amount"
+  charge.disputed:
+    debits:
+      - account: "EXPENSE:CHARGEBACK_LOSS"
+        component: "dispute_amount"
+    credits:
+      - account: "ASSET:GATEWAY_RECEIVABLE"
+        component: "dispute_amount"

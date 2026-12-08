@@ -1,0 +1,39 @@
+version: "1.0"
+initial_state: "CREATED"
+max_defer_attempts: 5
+dlq_enabled: true
+
+states:
+  - "CREATED"
+  - "AUTHORIZED"
+  - "CAPTURED"
+  - "PARTIALLY_REFUNDED"
+  - "REFUNDED"
+  - "DISPUTED"
+  - "SETTLED"
+
+transitions:
+  payment.authorized:
+    from: ["CREATED"]
+    to: "AUTHORIZED"
+    defer_if_state_not_ready: false
+  payment.captured:
+    from: ["CREATED", "AUTHORIZED"]
+    to: "CAPTURED"
+    defer_if_state_not_ready: false
+  payment.partial_refunded:
+    from: ["CAPTURED", "PARTIALLY_REFUNDED", "SETTLED"]
+    to: "PARTIALLY_REFUNDED"
+    defer_if_state_not_ready: true
+  refund.succeeded:
+    from: ["CAPTURED", "PARTIALLY_REFUNDED", "SETTLED"]
+    to: "REFUNDED"
+    defer_if_state_not_ready: true
+  charge.disputed:
+    from: ["CAPTURED", "PARTIALLY_REFUNDED", "SETTLED"]
+    to: "DISPUTED"
+    defer_if_state_not_ready: true
+  payment.settled:
+    from: ["CAPTURED", "PARTIALLY_REFUNDED"]
+    to: "SETTLED"
+    defer_if_state_not_ready: true
