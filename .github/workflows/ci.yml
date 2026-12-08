@@ -21,6 +21,6 @@ jobs:
       - name: Ruff lint
         run: ruff check .
       - name: Mypy strict typecheck
-        run: mypy --strict src tests
+        run: mypy --strict src tests scripts
       - name: Pytest suite
-        run: pytest -v
+        run: pytest --cov=twl_gateway --cov-fail-under=90 -v
